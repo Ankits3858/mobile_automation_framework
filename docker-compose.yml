@@ -1,0 +1,129 @@
+version: '3.8'
+
+services:
+  # Appium Server
+  appium-server:
+    image: appium/appium:v2.0.0
+    container_name: appium-server
+    ports:
+      - "4723:4723"
+    environment:
+      - APPIUM_HOST=0.0.0.0
+      - APPIUM_PORT=4723
+    volumes:
+      - ./apps:/apps
+    command: appium --relaxed-security --log-timestamp --log-no-colors
+    networks:
+      - automation-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4723/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Android Emulator
+  android-emulator:
+    image: budtmo/docker-android:emulator_11.0
+    container_name: android-emulator
+    privileged: true
+    ports:
+      - "5555:5555"
+      - "5554:5554"
+    environment:
+      - EMULATOR_DEVICE=Samsung Galaxy S10
+      - WEB_VNC=true
+      - APPIUM=true
+    volumes:
+      - ./apps:/apps
+    networks:
+      - automation-network
+    depends_on:
+      - appium-server
+
+  # Test Execution Container
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mobile-test-runner
+    environment:
+      - MODE=local
+      - PLATFORM=Android
+      - DEVICE_NAME=emulator-5554
+      - APPIUM_SERVER_URL=http://appium-server:4723/wd/hub
+      - PARALLEL_EXECUTION=true
+      - THREAD_COUNT=5
+      - BROWSERSTACK_USERNAME=${BROWSERSTACK_USERNAME}
+      - BROWSERSTACK_ACCESS_KEY=${BROWSERSTACK_ACCESS_KEY}
+      - SAUCELABS_USERNAME=${SAUCELABS_USERNAME}
+      - SAUCELABS_ACCESS_KEY=${SAUCELABS_ACCESS_KEY}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=us-west-2
+    volumes:
+      - ./target:/automation/target
+      - ./reports:/automation/reports
+      - ./logs:/automation/logs
+      - ./src/test/resources:/automation/src/test/resources
+    networks:
+      - automation-network
+    depends_on:
+      - appium-server
+      - android-emulator
+    command: >
+      sh -c "
+      echo 'Waiting for Appium server...' &&
+      sleep 15 &&
+      mvn test -Dtest=TestRunner -Dmode=local
+      "
+
+  # Report Server (nginx)
+  report-server:
+    image: nginx:alpine
+    container_name: report-server
+    ports:
+      - "8080:80"
+    volumes:
+      - ./reports:/usr/share/nginx/html:ro
+    networks:
+      - automation-network
+    depends_on:
+      - test-runner
+
+  # Selenium Grid Hub (Optional for web testing)
+  selenium-hub:
+    image: selenium/hub:4.15.0
+    container_name: selenium-hub
+    ports:
+      - "4444:4444"
+      - "4442:4442"
+      - "4443:4443"
+    environment:
+      - GRID_MAX_SESSION=10
+      - GRID_BROWSER_TIMEOUT=300
+      - GRID_TIMEOUT=300
+    networks:
+      - automation-network
+
+  # Chrome Node (Optional)
+  chrome-node:
+    image: selenium/node-chrome:4.15.0
+    container_name: chrome-node
+    depends_on:
+      - selenium-hub
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_EVENT_BUS_PUBLISH_PORT=4442
+      - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
+      - SE_NODE_MAX_SESSIONS=3
+    networks:
+      - automation-network
+    shm_size: 2gb
+
+networks:
+  automation-network:
+    driver: bridge
+
+volumes:
+  test-reports:
+  test-logs:

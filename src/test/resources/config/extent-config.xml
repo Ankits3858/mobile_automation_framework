@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extentreports>
+    <configuration>
+        <!-- Report theme: standard or dark -->
+        <theme>dark</theme>
+        
+        <!-- Document encoding -->
+        <encoding>UTF-8</encoding>
+        
+        <!-- Protocol for script and stylesheets -->
+        <protocol>https</protocol>
+        
+        <!-- Title of the document -->
+        <documentTitle>Mobile Automation Test Report</documentTitle>
+        
+        <!-- Report name - displayed at top nav -->
+        <reportName>Advanced Mobile Automation Framework</reportName>
+        
+        <!-- Timestamp format -->
+        <timeStampFormat>MMM dd, yyyy HH:mm:ss</timeStampFormat>
+        
+        <!-- Custom CSS -->
+        <css>
+            <![CDATA[
+                .r-img { width: 100%; }
+            ]]>
+        </css>
+        
+        <!-- Custom JavaScript -->
+        <js>
+            <![CDATA[
+                $(document).ready(function() {
+                    
+                });
+            ]]>
+        </js>
+    </configuration>
+</extentreports>
